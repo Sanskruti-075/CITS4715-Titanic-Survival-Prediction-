@@ -1,0 +1,123 @@
+# ============================================================
+# CODTECH IT SOLUTIONS - AI INTERNSHIP
+# Intern ID   : CITS4715
+# Intern Name : Sanskruti Vijay Gulghane
+# Project     : Titanic Survival Prediction
+# Domain      : Artificial Intelligence
+# Duration    : 4 Weeks (14 June 2026 - 12 July 2026)
+# ============================================================
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import (accuracy_score, classification_report,
+                             confusion_matrix)
+from sklearn.preprocessing import LabelEncoder
+
+# ── 1. Load Dataset ──────────────────────────────────────────
+# Using seaborn's built-in Titanic dataset (no file needed)
+df = sns.load_dataset('titanic')
+
+print("=== Dataset Overview ===")
+print(df.head())
+print(f"\nShape: {df.shape}")
+print(f"\nMissing values:\n{df.isnull().sum()}")
+
+# ── 2. Data Preprocessing ────────────────────────────────────
+
+# Fill missing age with median
+df['age'].fillna(df['age'].median(), inplace=True)
+
+# Fill missing embarked with mode
+df['embarked'].fillna(df['embarked'].mode()[0], inplace=True)
+
+# Drop columns not useful for prediction
+df.drop(columns=['deck', 'embark_town', 'alive', 'class',
+                 'who', 'adult_male', 'alone'], inplace=True)
+
+# Encode categorical columns
+le = LabelEncoder()
+df['sex']      = le.fit_transform(df['sex'])       # male=1, female=0
+df['embarked'] = le.fit_transform(df['embarked'])  # C=0, Q=1, S=2
+
+print("\n=== After Preprocessing ===")
+print(df.head())
+
+# ── 3. EDA – Survival Count ──────────────────────────────────
+plt.figure(figsize=(6, 4))
+sns.countplot(data=df, x='survived',
+              palette=['#FF6B6B', '#6BCB77'])
+plt.title('Survival Count (0 = Died, 1 = Survived)')
+plt.xlabel('Survived')
+plt.ylabel('Count')
+plt.tight_layout()
+plt.savefig('titanic_survival_count.png', dpi=100)
+plt.close()
+print("\n[Saved] titanic_survival_count.png")
+
+# Survival by gender
+plt.figure(figsize=(6, 4))
+sns.barplot(data=df, x='sex', y='survived',
+            palette='Set2')
+plt.title('Survival Rate by Gender (0=Female, 1=Male)')
+plt.tight_layout()
+plt.savefig('titanic_gender_survival.png', dpi=100)
+plt.close()
+print("[Saved] titanic_gender_survival.png")
+
+# ── 4. Feature & Label Split ──────────────────────────────────
+features = ['pclass', 'sex', 'age', 'sibsp', 'parch', 'fare', 'embarked']
+X = df[features]
+y = df['survived']
+
+# ── 5. Train-Test Split ───────────────────────────────────────
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42)
+
+# ── 6. Model Training (Random Forest) ────────────────────────
+model = RandomForestClassifier(n_estimators=100, random_state=42)
+model.fit(X_train, y_train)
+
+# ── 7. Evaluation ────────────────────────────────────────────
+y_pred = model.predict(X_test)
+accuracy = accuracy_score(y_test, y_pred)
+
+print(f"\n=== Model Accuracy: {accuracy * 100:.2f}% ===")
+print("\nClassification Report:")
+print(classification_report(y_test, y_pred,
+      target_names=['Did Not Survive', 'Survived']))
+
+# ── 8. Confusion Matrix ───────────────────────────────────────
+cm = confusion_matrix(y_test, y_pred)
+plt.figure(figsize=(5, 4))
+sns.heatmap(cm, annot=True, fmt='d', cmap='Blues',
+            xticklabels=['Did Not Survive', 'Survived'],
+            yticklabels=['Did Not Survive', 'Survived'])
+plt.title('Confusion Matrix - Titanic Prediction')
+plt.xlabel('Predicted')
+plt.ylabel('Actual')
+plt.tight_layout()
+plt.savefig('titanic_confusion_matrix.png', dpi=100)
+plt.close()
+print("[Saved] titanic_confusion_matrix.png")
+
+# ── 9. Feature Importance ─────────────────────────────────────
+importances = pd.Series(model.feature_importances_, index=features)
+importances.sort_values().plot(kind='barh', color='steelblue',
+                               figsize=(6, 4))
+plt.title('Feature Importance - Random Forest')
+plt.tight_layout()
+plt.savefig('titanic_feature_importance.png', dpi=100)
+plt.close()
+print("[Saved] titanic_feature_importance.png")
+
+# ── 10. Predict on New Passenger ─────────────────────────────
+# pclass=3, sex=male(1), age=22, sibsp=1, parch=0, fare=7.25, embarked=S(2)
+sample = np.array([[3, 1, 22, 1, 0, 7.25, 2]])
+prediction = model.predict(sample)
+print(f"\nSample Passenger Prediction: "
+      f"{'Survived ✅' if prediction[0] == 1 else 'Did Not Survive ❌'}")
